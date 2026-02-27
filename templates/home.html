@@ -18,6 +18,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 20px; /* Añadido padding para que no pegue en pantallas pequeñas */
         }
         
         .container {
@@ -28,6 +29,9 @@
             max-width: 500px;
             width: 90%;
             text-align: center;
+            /* Añadido max-height y overflow para que se pueda hacer scroll si el chat lo hace muy largo */
+            max-height: 95vh; 
+            overflow-y: auto;
         }
         
         h1 {
@@ -53,6 +57,7 @@
             transition: all 0.3s ease;
             cursor: pointer;
             border: none;
+            width: 80%; /* Para que los botones se vean parejos */
         }
         
         .btn-google {
@@ -89,7 +94,7 @@
         }
         
         .divider {
-            margin: 30px 0;
+            margin: 20px 0;
             height: 1px;
             background: #ddd;
         }
@@ -98,7 +103,7 @@
             background: #f0f4ff;
             padding: 20px;
             border-radius: 8px;
-            margin-top: 30px;
+            margin-top: 20px;
             text-align: left;
         }
         
@@ -115,6 +120,67 @@
         .info li {
             margin: 5px 0;
         }
+
+        /* ========================================== */
+        /* ESTILOS NUEVOS PARA EL CHAT                */
+        /* ========================================== */
+        .chat-container {
+            background: #fff;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            margin-top: 30px;
+            padding: 15px;
+            text-align: left;
+        }
+
+        .chat-container h3 {
+            color: #333;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        #chat-messages {
+            height: 150px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: #f8fafc;
+            font-size: 0.9em;
+        }
+
+        .chat-input-area {
+            display: flex;
+            gap: 10px;
+        }
+
+        #mensaje-input {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            outline: none;
+        }
+
+        #mensaje-input:focus {
+            border-color: #667eea;
+        }
+
+        .btn-send {
+            background: #333;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+
+        .btn-send:hover {
+            background: #555;
+        }
     </style>
 </head>
 <body>
@@ -122,21 +188,18 @@
         <h1>🏛️ Biblioteca UTH</h1>
         <p class="subtitle">Sistema de Gestión de Biblioteca</p>
         
-        <!-- Login con Google -->
         <a href="{% url 'oauth_login' %}" class="btn btn-google">
             🔐 Login con Google
         </a>
         
         <div class="divider"></div>
         
-        <!-- Login tradicional con JWT -->
         <a href="{% url 'jwt_login_page' %}" class="btn btn-jwt">
             🔑 Login con JWT
         </a>
         
         <div class="divider"></div>
         
-        <!-- Ver API -->
         <a href="/api/" class="btn btn-api">
             📚 Explorar API REST
         </a>
@@ -149,8 +212,83 @@
                 <li>✅ OAuth 2.0 con Google</li>
                 <li>✅ MySQL como base de datos</li>
                 <li>✅ Gestión completa de biblioteca</li>
+                <li>✅ <b>WebSockets (Chat en vivo)</b></li>
             </ul>
         </div>
+
+        <div class="chat-container">
+            <h3>Chat de la Biblioteca 💬</h3>
+            <div id="chat-messages"></div>
+            
+            <div class="chat-input-area">
+                <input type="text" id="mensaje-input" placeholder="Escribe un mensaje..." onkeypress="handleKeyPress(event)">
+                <button class="btn-send" onclick="enviarClick()">Enviar</button>
+            </div>
+        </div>
+
     </div>
+
+    <script>
+        // 1. Conectar al WebSocket
+        const chatSocket = new WebSocket(
+            'ws://' + window.location.host + '/ws/chat/general/'
+        );
+
+        // 2. Eventos del WebSocket
+        chatSocket.onopen = function(e) {
+            console.log('✅ WebSocket conectado');
+            addMessage('Sistema', '🟢 Conectado al chat de la biblioteca.');
+        };
+
+        chatSocket.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+            console.log('Mensaje recibido:', data);
+            
+            if (data.type === 'message' || data.message) {
+                const user = data.username || 'Anónimo'; 
+                addMessage(user, data.message);
+            }
+        };
+
+        chatSocket.onclose = function(e) {
+            console.error('❌ WebSocket cerrado');
+            addMessage('Sistema', '🔴 Desconectado del chat.');
+        };
+
+        chatSocket.onerror = function(e) {
+            console.error('Error en WebSocket:', e);
+            addMessage('Sistema', '⚠️ Error de conexión.');
+        };
+
+        // 3. Funciones auxiliares para la interfaz
+        function sendMessage(message) {
+            chatSocket.send(JSON.stringify({
+                'message': message,
+                'username': 'Usuario' // Idealmente, aquí iría el usuario logueado
+            }));
+        }
+
+        function addMessage(username, message) {
+            const messagesDiv = document.getElementById('chat-messages');
+            const color = username === 'Sistema' ? '#666' : '#333';
+            messagesDiv.innerHTML += `<p style="margin-bottom: 8px; color: ${color};"><strong>${username}:</strong> ${message}</p>`;
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function enviarClick() {
+            const input = document.getElementById('mensaje-input');
+            if (input.value.trim() !== "") {
+                sendMessage(input.value);
+                input.value = ''; 
+            }
+        }
+
+        // Permite enviar el mensaje presionando "Enter"
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') {
+                enviarClick();
+            }
+        }
+    </script>
 </body>
 </html>

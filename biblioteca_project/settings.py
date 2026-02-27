@@ -29,6 +29,7 @@ ALLOWED_HOSTS = []
 
 # Application definition
 INSTALLED_APPS = [
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -37,6 +38,8 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'django.contrib.sites',
     'django_extensions',
+    'channels',
+    'graphene_django',
 
     # Third-party apps
     'rest_framework',
@@ -63,6 +66,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'allauth.account.middleware.AccountMiddleware',
+    'libros.middleware.SecurityMiddleware',
+    'libros.middleware.RateLimitMiddleware',
 ]
 
 ROOT_URLCONF = 'biblioteca_project.urls'
@@ -84,6 +89,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'biblioteca_project.wsgi.application'
+ASGI_APPLICATION = 'biblioteca_project.asgi.application'
 
 
 # Database
@@ -129,20 +135,38 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # ==============================
 # CONFIGURACIÓN DE CORS
 # ==============================
+# Orígenes permitidos para CORS
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "https://tudominio.com",
+    "https://www.tudominio.com",
 ]
+
+# Permitir credenciales
 CORS_ALLOW_CREDENTIALS = True
 
+# Headers permitidos
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+]
 
 # ==============================
 # CONFIGURACIÓN DE REST FRAMEWORK
 # ==============================
 REST_FRAMEWORK = {
+    # --- Tu configuración actual ---
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
         'oauth2_provider.contrib.rest_framework.OAuth2Authentication',
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
         'rest_framework.authentication.TokenAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
@@ -156,6 +180,18 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ],
+    
+    # --- ¡NUEVO! Configuración de Throttling (Límites de peticiones) ---
+    'DEFAULT_THROTTLE_CLASSES': [
+        'libros.throttles.BurstRateThrottle',
+        'libros.throttles.SustainedRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'burst': '60/min',        # 60 por minuto
+        'sustained': '1000/day',  # 1000 por día
+        'anon_burst': '20/min',   # Anónimos: 20 por minuto
+        'premium': '10000/day',   # Premium: 10000 por día
+    }
 }
 
 # =======================
@@ -170,7 +206,7 @@ SIMPLE_JWT = {
     'ALGORITHM': 'HS256',
     'SIGNING_KEY': SECRET_KEY,
     'VERIFYING_KEY': None,
-    'AUTH_HEADER_TYPES': ('Bearer',),
+    'AUTH_HEADER_TYPES': ('JWT',),
     'AUTH_HEADER_NAME': 'HTTP_AUTHORIZATION',
     'USER_ID_FIELD': 'id',
     'USER_ID_CLAIM': 'user_id',
@@ -229,3 +265,68 @@ OAUTH2_PROVIDER = {
     'ACCESS_TOKEN_MODEL': 'oauth2_provider.AccessToken',
     'REFRESH_TOKEN_MODEL': 'oauth2_provider.RefreshToken',
 }
+
+# OAuth2 Provider Settings
+OAUTH2_PROVIDER = {
+    'SCOPES': {
+        'read': 'Read scope - Permite leer datos',
+        'write': 'Write scope - Permite escribir datos',
+        'groups': 'Access to groups - Acceso a grupos de usuario'
+    },
+    'ACCESS_TOKEN_EXPIRE_SECONDS': 3600,  # 1 hora
+    'REFRESH_TOKEN_EXPIRE_SECONDS': 86400,  # 1 día
+    'AUTHORIZATION_CODE_EXPIRE_SECONDS': 600,  # 10 minutos
+    'ROTATE_REFRESH_TOKEN': True,
+}
+
+# ASGI Application
+# ASGI_APPLICATION = 'biblioteca_project.asgi.application'
+
+# # Channel Layers - Opción 1: Con Redis (RECOMENDADO para producción)
+# CHANNEL_LAYERS = {
+#     'default': {
+#         'BACKEND': 'channels_redis.core.RedisChannelLayer',
+#         'CONFIG': {
+#             "hosts": [('127.0.0.1', 6379)],
+#         },
+#     },
+# }
+
+# Opción 2: En memoria (SOLO para desarrollo)
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels.layers.InMemoryChannelLayer'
+    }
+}
+
+# GraphQL Settings
+GRAPHENE = {
+    'SCHEMA': 'libros.schema.schema',
+    'MIDDLEWARE': [
+        'graphene_django.debug.DjangoDebugMiddleware',
+    ],
+}
+
+# ==============================
+# CONFIGURACIÓN DE SEGURIDAD (PRODUCCIÓN)
+# ==============================
+if not DEBUG:
+    # Forzar HTTPS
+    SECURE_SSL_REDIRECT = True
+    
+    # Cookies seguras
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    
+    # Headers de seguridad
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = 'DENY'
+    
+    # HSTS (HTTP Strict Transport Security)
+    SECURE_HSTS_SECONDS = 31536000  # 1 año
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    
+    # Proxy SSL headers
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

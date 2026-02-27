@@ -162,6 +162,4 @@ def google_oauth_redirect(request):
     
     auth_url = f'https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}'
     
-    return Response({
-        'auth_url': auth_url
-    }, status=status.HTTP_200_OK)
+    return redirect( auth_url, status=status.HTTP_200_OK)
