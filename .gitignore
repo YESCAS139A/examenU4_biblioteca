@@ -1,34 +1,25 @@
-# =========================
-# VARIABLES DE ENTORNO Y SECRETOS
-# =========================
-# ¡Esto es lo que evita que tus contraseñas y APIs se suban a internet!
-.env
-
-# =========================
-# ENTORNOS VIRTUALES
-# =========================
+# Python
+*.pyc
+__pycache__/
+*.py[cod]
+*$py.class
 venv/
 env/
-.venv/
+ENV/
 
-# =========================
-# ARCHIVOS DE PYTHON
-# =========================
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# =========================
-# BASE DE DATOS
-# =========================
-# Ignora la base de datos de pruebas de SQLite
+# Django
+*.log
 db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
 
-# =========================
-# ARCHIVOS DEL EDITOR (VS Code, etc)
-# =========================
+# Secrets
+.env
+secrets.json
+
+# IDEs
 .vscode/
 .idea/
 *.swp
-.DS_Store
+*.swo
